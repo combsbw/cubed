@@ -1,4 +1,4 @@
-# CubeForge
+# Cubed
 
 Algorithm library, 3D visualizer and timer for **2×2, 3×3, 4×4, 5×5, 6×6, Megaminx, Mirror cube and the Twisty 3×3** (plus Fisher / Windmill / Axis shapes). Installable PWA that works **fully offline** (three.js and fonts are bundled in `vendor/` and `fonts/`, and the service worker precaches everything). All data stays on the device in IndexedDB.
 

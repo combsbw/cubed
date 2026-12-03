@@ -1,4 +1,4 @@
-/* CubeForge built-in algorithm database. Each set: thumb ('top'|'iso'|'megatop'), mask, verify kind, auto-grouping. */
+/* Cubed built-in algorithm database. Each set: thumb ('top'|'iso'|'megatop'), mask, verify kind, auto-grouping. */
 (function (root) {
   'use strict';
   const OLL = {

@@ -1,4 +1,4 @@
-/* CubeForge core: puzzle geometry, notation, move logic, thumbnails, verification. No DOM / no three.js. */
+/* Cubed core: puzzle geometry, notation, move logic, thumbnails, verification. No DOM / no three.js. */
 (function (root) {
   'use strict';
   const Core = {};

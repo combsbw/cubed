@@ -1110,11 +1110,11 @@ function renderReview() {
 
 /* ================= data tab ================= */
 async function exportJSON() {
-  return JSON.stringify({ app: 'CubeForge', version: 2, exported: new Date().toISOString(), algs: S.algs, elements: S.elements, solves: S.solves, states: S.states, practice: S.practice, srs: Object.values(S.srs), kv: await DB.all('kv') }, null, 1);
+  return JSON.stringify({ app: 'Cubed', version: 2, exported: new Date().toISOString(), algs: S.algs, elements: S.elements, solves: S.solves, states: S.states, practice: S.practice, srs: Object.values(S.srs), kv: await DB.all('kv') }, null, 1);
 }
 async function importJSON(text, replace) {
   let d; try { d = JSON.parse(text); } catch (e) { throw new Error('Not valid JSON'); }
-  if (!d || d.app !== 'CubeForge') throw new Error('Not a CubeForge export');
+  if (!d || (d.app !== 'Cubed' && d.app !== 'CubeForge')) throw new Error('Not a Cubed export');
   const stores = { algs: d.algs, elements: d.elements, solves: d.solves, states: d.states, practice: d.practice, srs: d.srs, kv: d.kv };
   for (const [st, arr] of Object.entries(stores)) {
     if (!Array.isArray(arr)) continue;
@@ -1134,7 +1134,7 @@ function renderData() {
     <h3>Import</h3>
     <div class="row"><label class="row kv"><input type="radio" name="im" value="merge" checked> Merge</label><label class="row kv"><input type="radio" name="im" value="replace"> Replace everything</label></div>
     <div class="row" style="margin-top:8px"><input type="file" id="dFile" accept="application/json,.json" style="flex:1"></div>
-    <label class="f" for="dPaste">…or paste JSON</label><textarea id="dPaste" placeholder='{"app":"CubeForge", …}'></textarea>
+    <label class="f" for="dPaste">…or paste JSON</label><textarea id="dPaste" placeholder='{"app":"Cubed", …}'></textarea>
     <div class="row" style="margin-top:8px"><button class="btn" id="dImp">Import pasted JSON</button></div><div class="ferr" id="dErr"></div>
     <h3>Settings</h3>
     <label class="f">Appearance</label>
@@ -1142,14 +1142,14 @@ function renderData() {
     <label class="f">Cube color scheme</label>
     <div class="segs"><button class="seg" data-sc="yellowTop" aria-pressed="${S.settings.scheme === 'yellowTop'}">Yellow top, green front (CFOP)</button><button class="seg" data-sc="whiteTop" aria-pressed="${S.settings.scheme === 'whiteTop'}">White top, green front (WCA)</button></div>
     <h3>Install</h3>
-    <p class="note">${T.installEvt ? 'Install CubeForge as an app for offline use.' : 'To install: open the GitHub Pages version in Safari (Share → Add to Home Screen) or Chrome (menu → Install app). It then works offline.'}</p>
+    <p class="note">${T.installEvt ? 'Install Cubed as an app for offline use.' : 'To install: open the GitHub Pages version in Safari (Share → Add to Home Screen) or Chrome (menu → Install app). It then works offline.'}</p>
     ${T.installEvt ? '<button class="btn pri" id="dInst">Install app</button>' : ''}
     <h3>Danger zone</h3>
     <button class="btn danger" id="dWipe">Delete all my data</button>`;
   const mode = () => el.querySelector('input[name=im]:checked').value === 'replace';
   const doImport = async txt => { try { const n = await importJSON(txt, mode()); $('#dErr').className = 'ferr fok'; $('#dErr').textContent = `Imported ${n.algs} algorithms, ${n.elements} elements, ${n.solves} solves, ${n.states} states, ${n.practice} practice attempts, ${n.srs} study cards.`; } catch (e) { $('#dErr').className = 'ferr'; $('#dErr').textContent = e.message; } };
   $('#dDown').onclick = async () => {
-    const json = await exportJSON(), filename = `cubeforge-${new Date().toLocaleDateString('en-CA')}.json`;
+    const json = await exportJSON(), filename = `cubed-${new Date().toLocaleDateString('en-CA')}.json`;
     let dl = null; try { dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch (e) { dl = null; }
     if (dl) { try { await dl.save({ filename, data: json }); toast('Export saved'); } catch (e) { toast('Download not saved — use Copy JSON instead'); } return; }
     const blob = new Blob([json], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('If no download started, use Copy JSON'); };

@@ -1,5 +1,5 @@
-/* CubeForge service worker — precaches everything so the app works fully offline. */
-const VERSION = 'cubeforge-v5';
+/* Cubed service worker — precaches everything so the app works fully offline. */
+const VERSION = 'cubed-v6';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './vendor/three/three.module.js', './vendor/three/addons/controls/OrbitControls.js', './vendor/three/addons/environments/RoomEnvironment.js',

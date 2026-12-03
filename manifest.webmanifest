@@ -1,6 +1,6 @@
 {
-  "name": "CubeForge \u2014 Cube Algorithms, Learning & Timer",
-  "short_name": "CubeForge",
+  "name": "Cubed \u2014 Cube Algorithms, Learning & Timer",
+  "short_name": "Cubed",
   "description": "Offline 3D algorithm visualizer, spaced-repetition trainer and speedcubing timer for 2x2\u20136x6, Megaminx, Mirror and Twisty cubes.",
   "start_url": "./",
   "scope": "./",
