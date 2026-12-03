@@ -648,9 +648,12 @@ function renderTimer() {
       <div class="row"><select id="tSess" aria-label="Session" style="width:auto">${sessions.map(s => `<option ${s === session() ? 'selected' : ''}>${esc(s)}</option>`).join('')}<option value="__new">+ New session…</option></select></div></div>
     <div class="scr" id="tScr">${esc(T.scramble)}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm" id="tNew">New scramble</button><button class="btn sm" id="tShow">Show on cube</button><button class="btn sm" id="tCopy">Copy</button><button class="btn sm" id="tAlgs">Algorithms drawer</button>
-      <label class="row kv" style="margin-left:auto;gap:6px"><input type="checkbox" id="tInsp" ${S.settings.inspection ? 'checked' : ''}> 15 s inspection</label></div>
+      </div>
+    <div class="row kv" style="margin-top:8px;gap:14px"><label class="row" style="gap:6px"><input type="checkbox" id="tInsp" ${S.settings.inspection ? 'checked' : ''}> Inspection</label>
+      <label class="row" style="gap:6px">for <input type="number" id="tInspS" min="1" max="120" step="1" value="${S.settings.inspSecs}" style="width:76px;min-height:36px;padding:4px 8px" aria-label="Inspection seconds"> s</label>
+      <label class="row" style="gap:6px"><input type="checkbox" id="tFull" ${S.settings.fullTimer ? 'checked' : ''}> Full screen while timing</label></div>
     <div class="tpad" id="tPad" tabindex="0" aria-label="Timer. Hold space or press and hold here, release to start."><div class="tdisp" id="tDisp">${last ? fmtT(solveMs(last)) : '0.00'}</div><div class="thint">Hold <b>space</b> or press and hold here until green, then release</div></div>
-    ${last ? `<div class="row"><span class="kv">Last solve:</span><button class="btn sm" data-pen="+2" aria-pressed="${last.pen === '+2'}">+2</button><button class="btn sm" data-pen="dnf">DNF</button><button class="btn sm" data-pen="ok">OK</button><button class="btn sm danger" data-dlast>Delete</button></div>` : ''}
+    ${last ? `<div class="row"><span class="kv">Last solve:</span><button class="btn sm" data-pen="+2" aria-pressed="${last.pen === '+2'}">+2</button><button class="btn sm" data-pen="ok">No penalty</button><button class="btn sm danger" data-dlast>Delete</button></div>` : ''}
     <div class="stats">${stat('Solves', null).replace('–', list.length)}${stat('Mean', mean)}${stat('Best', ok.length ? Math.min(...ok) : null)}${stat('Worst', ok.length ? Math.max(...ok) : null)}${stat('σ', sd)}
       ${stat('ao5', avgN(list, 5), bestRolling(list, 5))}${stat('ao12', avgN(list, 12), bestRolling(list, 12))}${stat('ao50', avgN(list, 50), bestRolling(list, 50))}${stat('ao100', avgN(list, 100), bestRolling(list, 100))}</div>
     <h3>Progress</h3>
@@ -677,6 +680,8 @@ function renderTimer() {
   $('#tShow').onclick = () => { cancelAnims(); stopPlay(); S.puz.reset(); S.puz.applySeq(S.puz.parse(T.scramble).moves); P.moves = []; P.title = 'Scramble'; P.setup = S.puz.snapshot(); syncAll(); renderTape(); if (window.innerWidth < 960) window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('#tCopy').onclick = () => navigator.clipboard?.writeText(T.scramble).then(() => toast('Scramble copied'), () => toast('Copy not allowed here'));
   $('#tInsp').onchange = e => { S.settings.inspection = e.target.checked; saveSettings(); };
+  $('#tInspS').onchange = e => { const v = Math.round(+e.target.value); if (v >= 1 && v <= 120) { S.settings.inspSecs = v; saveSettings(); } else e.target.value = S.settings.inspSecs; };
+  $('#tFull').onchange = e => { S.settings.fullTimer = e.target.checked; saveSettings(); };
   $('#tSess').onchange = e => {
     if (e.target.value === '__new') { modal(`<h2>New session</h2><input type="text" id="sn" maxlength="30" placeholder="e.g. One-handed"><div class="acts"><button class="btn" data-x>Cancel</button><button class="btn pri" data-ok>Create</button></div>`, (m, close) => { m.querySelector('[data-x]').onclick = () => { close(); renderTimer(); }; m.querySelector('[data-ok]').onclick = () => { const v = m.querySelector('#sn').value.trim(); if (v) { S.settings.session[S.pkey] = v; saveSettings(); } close(); renderTimer(); }; }); return; }
     S.settings.session[S.pkey] = e.target.value; saveSettings(); renderTimer();
@@ -691,7 +696,7 @@ function renderTimer() {
 }
 function solveDetail(s) {
   modal(`<h2>${fmtT(solveMs(s))}</h2><p class="kv">${new Date(s.ts).toLocaleString()} · ${esc(s.session || 'Main')}</p><div class="scr" style="margin-top:8px">${esc(s.scramble)}</div>
-    <div class="row" style="margin-top:12px"><button class="btn sm" data-p="ok">OK</button><button class="btn sm" data-p="+2">+2</button><button class="btn sm" data-p="dnf">DNF</button><button class="btn sm" data-show>Show scramble</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" data-p="ok">No penalty</button><button class="btn sm" data-p="+2">+2</button><button class="btn sm" data-show>Show scramble</button></div>
     <div class="acts"><button class="btn danger" data-del>Delete</button><button class="btn pri" data-x>Done</button></div>`, (m, close) => {
     m.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => { s.pen = b.dataset.p; await DB.put('solves', s); close(); renderTimer(); });
     m.querySelector('[data-show]').onclick = () => { close(); cancelAnims(); S.puz.reset(); S.puz.applySeq(S.puz.parse(s.scramble).moves); P.moves = []; P.title = 'Scramble'; P.setup = S.puz.snapshot(); syncAll(); renderTape(); };
@@ -703,24 +708,47 @@ function tDisp(txt, cls) { [$('#tDisp'), $('#toverT')].forEach(d => { if (!d) re
 function armDown() {
   if (T.state === 'running') return stopTimer();
   if (T.state !== 'idle' && T.state !== 'inspect') return;
-  T.prev = T.state; T.state = 'holding'; tDisp(T.prev === 'inspect' ? $('#toverT').textContent : '0.00', 'hold');
+  T.prev = T.state; T.state = 'holding'; tDisp(T.prev === 'inspect' ? ($('#tDisp') || $('#toverT')).textContent : '0.00', 'hold');
   clearTimeout(T.holdT); T.holdT = setTimeout(() => { if (T.state === 'holding') { T.state = 'ready'; tDisp('0.00', 'ready'); } }, S.settings.inspection && T.prev !== 'inspect' ? 0 : 300);
 }
 function armUp() {
   clearTimeout(T.holdT);
   if (T.state === 'ready') { if (S.settings.inspection && T.prev !== 'inspect') startInspection(); else startTimer(); }
-  else if (T.state === 'holding') { T.state = T.prev === 'inspect' ? 'inspect' : 'idle'; tDisp(T.state === 'idle' ? '0.00' : $('#toverT').textContent); }
+  else if (T.state === 'holding') { T.state = T.prev === 'inspect' ? 'inspect' : 'idle'; if (T.state === 'idle') tDisp('0.00'); }
 }
 function armReset() { clearTimeout(T.holdT); if (T.state === 'holding' || T.state === 'ready') { T.state = 'idle'; tDisp('0.00'); } }
-function showOver(on, hint) { $('#tover').classList.toggle('hidden', !on); $('#toverH').textContent = hint || ''; }
+function showOver(on, hint) {
+  const ov = $('#tover');
+  if (on && !S.settings.fullTimer) on = false;
+  ov.classList.toggle('hidden', !on); $('#toverH').textContent = hint || '';
+  if (on) renderOvInfo();
+}
+// what the full-screen timer shows besides the time (algorithm while drilling / reviewing)
+function renderOvInfo() {
+  const box = $('#ovInfo'), mb = $('#ovMoves');
+  const learnSid = S.tab === 'learn' ? (L.view === 'drill' ? L.sid : L.view === 'review' ? L.queue[L.qi] : null) : null;
+  const info = learnSid ? algInfo(learnSid) : null;
+  mb.classList.toggle('hidden', !info);
+  if (!info) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  const review = L.view === 'review', showMoves = review ? L.ovShow : (L.ovShow ?? !L.hideMoves);
+  mb.textContent = showMoves ? 'Hide algorithm' : 'Show algorithm';
+  box.classList.remove('hidden');
+  box.innerHTML = `<div class="qthumb">${thumbFor(info.pk, info.set, info.alg)}</div>${!review || L.showName || showMoves ? `<b>${esc(dispName(learnSid, info.name))}</b>` : ''}${showMoves ? `<div class="calg">${algTextHTML(info.alg, info.pk)}</div>` : ''}`;
+}
 function startInspection() {
-  T.state = 'inspect'; T.insp = performance.now(); showOver(true, 'Inspecting — hold to get ready, release to start');
-  const tick = () => { if (T.state !== 'inspect' && T.state !== 'holding' && T.state !== 'ready') return; const left = 15 - (performance.now() - T.insp) / 1000; if (T.state === 'inspect') tDisp(left > 0 ? Math.ceil(left) : (left > -2 ? '+2' : 'DNF')); T.raf = requestAnimationFrame(tick); };
+  T.state = 'inspect'; T.insp = performance.now(); showOver(true, 'Inspecting — hold and release to start early; the timer starts on its own at 0');
+  const secs = S.settings.inspSecs || 15;
+  const tick = () => {
+    if (T.state !== 'inspect' && T.state !== 'holding' && T.state !== 'ready') return;
+    const left = secs - (performance.now() - T.insp) / 1000;
+    if (left <= 0) { clearTimeout(T.holdT); startTimer(); return; }
+    if (T.state === 'inspect') tDisp(String(Math.ceil(left)));
+    T.raf = requestAnimationFrame(tick);
+  };
   tick();
 }
 function startTimer() {
-  const inspOver = T.prev === 'inspect' ? (performance.now() - T.insp) / 1000 - 15 : -1;
-  T.inspPen = inspOver > 2 ? 'dnf' : inspOver > 0 ? '+2' : 'ok';
+  T.inspPen = 'ok';
   T.state = 'running'; T.start = performance.now(); showOver(true, 'Tap or press any key to stop');
   cancelAnimationFrame(T.raf);
   const tick = () => { if (T.state !== 'running') return; tDisp(fmtT(performance.now() - T.start)); T.raf = requestAnimationFrame(tick); };
@@ -749,8 +777,10 @@ function initTimerKeys() {
   });
   window.addEventListener('keyup', e => { if (e.code !== 'Space') return; if (ltActive()) { e.preventDefault(); ltUp(); } else if (S.tab === 'timer') { e.preventDefault(); armUp(); } });
   const ov = $('#tover');
-  ov.addEventListener('pointerdown', e => { e.preventDefault(); if (LT.state === 'running') ltStop(); else armDown(); });
-  ov.addEventListener('pointerup', e => { e.preventDefault(); if (LT.state === 'cool') return; armUp(); });
+  ov.addEventListener('pointerdown', e => { if (e.target.closest('.otools')) return; e.preventDefault(); if (LT.state === 'running') ltStop(); else armDown(); });
+  ov.addEventListener('pointerup', e => { if (e.target.closest('.otools')) return; e.preventDefault(); if (LT.state === 'cool') return; armUp(); });
+  $('#ovDrawer').onclick = () => setDrawer(!drawerOpen());
+  $('#ovMoves').onclick = () => { const review = L.view === 'review'; const cur = review ? !!L.ovShow : (L.ovShow ?? !L.hideMoves); L.ovShow = !cur; renderOvInfo(); };
 }
 /* charts */
 function niceTicks(lo, hi, n) { const span = hi - lo || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0))), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0); const out = []; const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step; for (let v = a; v <= b + 1e-9; v += step) out.push(+v.toFixed(6)); return out; }
@@ -759,15 +789,15 @@ function drawTrend(list) {
   const fig = $('#figTrend'); if (!fig) return;
   chartFrame(fig, (svg, W, H) => {
     fig.querySelectorAll('.tip').forEach(t => t.remove());
-    if (list.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#9ba2b0" font-size="13">Do a couple of solves to see your progress</text>`; return; }
+    if (list.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" style="fill:var(--mut)" font-size="13">Do a couple of solves to see your progress</text>`; return; }
     const sing = list.map(s => isFinite(solveMs(s)) ? solveMs(s) / 1000 : null), a5 = rolling(list, 5).map(v => v != null && isFinite(v) ? v / 1000 : null), a12 = rolling(list, 12).map(v => v != null && isFinite(v) ? v / 1000 : null);
     const vals = sing.filter(v => v != null); const lo = Math.min(...vals), hi = Math.max(...vals);
     const ticks = niceTicks(Math.max(0, lo - (hi - lo) * 0.08), hi + (hi - lo) * 0.08, W < 520 ? 3 : 5);
     const y0 = ticks[0], y1 = ticks[ticks.length - 1], L = 44, R = 12, Tp = 12, B = 24;
     const x = i => L + (W - L - R) * (list.length === 1 ? 0.5 : i / (list.length - 1)), y = v => Tp + (H - Tp - B) * (1 - (v - y0) / (y1 - y0 || 1));
     const path = arr => { let d = '', pen = false; arr.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; }); return d; };
-    let h = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#2b303b"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" fill="#9ba2b0" font-size="11">${(Math.abs(t - Math.round(t)) > 1e-6 ? t.toFixed(1) : t.toFixed(0))}s</text>`).join('');
-    h += `<text x="${W - R}" y="${H - 6}" text-anchor="end" fill="#9ba2b0" font-size="11">solve ${list.length}</text><text x="${L}" y="${H - 6}" fill="#9ba2b0" font-size="11">1</text>`;
+    let h = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line)"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" style="fill:var(--mut)" font-size="11">${(Math.abs(t - Math.round(t)) > 1e-6 ? t.toFixed(1) : t.toFixed(0))}s</text>`).join('');
+    h += `<text x="${W - R}" y="${H - 6}" text-anchor="end" style="fill:var(--mut)" font-size="11">solve ${list.length}</text><text x="${L}" y="${H - 6}" style="fill:var(--mut)" font-size="11">1</text>`;
     h += `<path d="${path(sing)}" fill="none" stroke="#338ced" stroke-width="1.5" opacity=".55"/>`;
     if (list.length <= 150) h += sing.map((v, i) => v == null ? '' : `<circle cx="${x(i)}" cy="${y(v)}" r="2.6" fill="#338ced"/>`).join('');
     h += `<path d="${path(a5)}" fill="none" stroke="#e76624" stroke-width="2"/><path d="${path(a12)}" fill="none" stroke="#00a888" stroke-width="2"/>`;
@@ -784,12 +814,12 @@ function drawHist(list) {
   chartFrame(fig, (svg, W, H) => {
     fig.querySelectorAll('.tip').forEach(t => t.remove());
     const v = list.map(solveMs).filter(isFinite).map(x => x / 1000);
-    if (v.length < 3) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#9ba2b0" font-size="13">Needs at least 3 solves</text>`; return; }
+    if (v.length < 3) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" style="fill:var(--mut)" font-size="13">Needs at least 3 solves</text>`; return; }
     const lo = Math.floor(Math.min(...v)), hi = Math.ceil(Math.max(...v)) + 1e-9, nb = Math.min(W < 520 ? 10 : 18, Math.max(4, Math.ceil(Math.sqrt(v.length) * 1.5)));
     const bw = (hi - lo) / nb || 1, bins = new Array(nb).fill(0); v.forEach(x => bins[Math.min(nb - 1, Math.floor((x - lo) / bw))]++);
     const mx = Math.max(...bins), L = 12, R = 12, Tp = 12, B = 24, cw = (W - L - R) / nb;
     let h = bins.map((c, i) => { const bh = (H - Tp - B) * c / mx; return `<rect data-i="${i}" x="${(L + i * cw + 1).toFixed(1)}" y="${(H - B - bh).toFixed(1)}" width="${Math.max(1, cw - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="#338ced"/>`; }).join('');
-    h += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#2b303b"/><text x="${L}" y="${H - 6}" fill="#9ba2b0" font-size="11">${lo}s</text><text x="${W - R}" y="${H - 6}" text-anchor="end" fill="#9ba2b0" font-size="11">${(lo + bw * nb).toFixed(1)}s</text>`;
+    h += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" style="stroke:var(--line)"/><text x="${L}" y="${H - 6}" style="fill:var(--mut)" font-size="11">${lo}s</text><text x="${W - R}" y="${H - 6}" text-anchor="end" style="fill:var(--mut)" font-size="11">${(lo + bw * nb).toFixed(1)}s</text>`;
     h += bins.map((c, i) => `<rect data-i="${i}" x="${L + i * cw}" y="0" width="${cw}" height="${H - B}" fill="transparent"/>`).join('');
     svg.innerHTML = h;
     const tip = document.createElement('div'); tip.className = 'tip hidden'; fig.appendChild(tip);
@@ -876,7 +906,7 @@ function ltDown() {
 }
 function ltUp() {
   clearTimeout(LT.holdT);
-  if (LT.state === 'ready') { LT.state = 'running'; LT.start = performance.now(); showOver(true, 'Tap or press any key to stop'); const tick = () => { if (LT.state !== 'running') return; ltDisp(fmtT(performance.now() - LT.start)); LT.raf = requestAnimationFrame(tick); }; tick(); }
+  if (LT.state === 'ready') { LT.state = 'running'; LT.start = performance.now(); showOver(true, 'Tap the time or press any key to stop'); const tick = () => { if (LT.state !== 'running') return; ltDisp(fmtT(performance.now() - LT.start)); LT.raf = requestAnimationFrame(tick); }; tick(); }
   else if (LT.state === 'holding') { LT.state = 'idle'; ltDisp('0.00'); }
 }
 function ltStop() {
@@ -893,7 +923,7 @@ function bindPad(pad) {
 
 /* ----- learn tab ----- */
 const L = { view: 'dash', sid: null, hideMoves: false, queue: [], qi: 0, stage: 'time', lastMs: null, results: [] };
-function openDrill(sid) { L.view = 'drill'; L.sid = sid; L.hideMoves = false; setTab('learn', true); const info = algInfo(sid); if (info) showOnCube(info); }
+function openDrill(sid) { L.view = 'drill'; L.sid = sid; L.hideMoves = false; L.ovShow = undefined; setTab('learn', true); const info = algInfo(sid); if (info) showOnCube(info); }
 function renderLearn() { if (L.view === 'drill') return renderDrill(); if (L.view === 'review') return renderReview(); renderDash(); }
 function setsFor(pk) { return (ALGDB[pk] || []).flatMap(m => (pk === 'twisty' ? m.sets.filter(st => !st.variants || st.variants.includes(S.variant)) : m.sets).map(set => ({ m, set }))); }
 function renderDash() {
@@ -970,8 +1000,8 @@ function drawActivity() {
     fig.querySelectorAll('.tip').forEach(t => t.remove());
     const mx = Math.max(1, ...days.map(x => x.n)), L = 12, R = 12, Tp = 14, B = 24, cw = (W - L - R) / days.length;
     let h = days.map((x, i) => { const bh = (H - Tp - B) * x.n / mx; return `<rect x="${(L + i * cw + 1).toFixed(1)}" y="${(H - B - bh).toFixed(1)}" width="${Math.max(1, cw - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="#338ced"/>`; }).join('');
-    h += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#2b303b"/><text x="${L}" y="${H - 6}" fill="#9ba2b0" font-size="11">${days[0].d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" fill="#9ba2b0" font-size="11">today</text>`;
-    h += `<text x="${L}" y="11" fill="#9ba2b0" font-size="11">${mx} max</text>`;
+    h += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" style="stroke:var(--line)"/><text x="${L}" y="${H - 6}" style="fill:var(--mut)" font-size="11">${days[0].d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" style="fill:var(--mut)" font-size="11">today</text>`;
+    h += `<text x="${L}" y="11" style="fill:var(--mut)" font-size="11">${mx} max</text>`;
     h += days.map((x, i) => `<rect data-i="${i}" x="${L + i * cw}" y="0" width="${cw}" height="${H - B}" fill="transparent"/>`).join('');
     svg.innerHTML = h;
     const tip = document.createElement('div'); tip.className = 'tip hidden'; fig.appendChild(tip);
@@ -1000,14 +1030,15 @@ function renderDrill() {
       <div class="calg" style="font-size:17px;text-align:center">${L.hideMoves ? '<span class="kv">Moves hidden — tap “Show moves” to check</span>' : algTextHTML(info.alg, info.pk)}</div>
       <div class="row" style="justify-content:center"><button class="btn sm" id="dHide">${L.hideMoves ? 'Show moves' : 'Hide moves'}</button><button class="btn sm" id="dSetup">Set up case on 3D cube</button><button class="btn sm" id="dPlay">Watch solution</button></div>
     </div>
+    <label class="row kv" style="gap:6px;justify-content:flex-end"><input type="checkbox" class="ltFull" ${S.settings.fullTimer ? 'checked' : ''}> Full screen while timing (the algorithm and drawer stay available)</label>
     <div class="tpad" id="ltPad" tabindex="0" aria-label="Drill timer: hold space or press and hold, release to start"><div class="tdisp" id="ltDisp">${last && last.ms ? fmtT(last.ms) : '0.00'}</div><div class="thint">Set up the case on your cube, then hold <b>space</b> or press and hold here. Target ${fmtT(m.target)}</div></div>
-    ${last ? `<div class="row"><span class="kv">Last attempt ${last.ok ? fmtT(last.ms) : 'DNF'}</span><button class="btn sm" id="dDnf">${last.ok ? 'Mark last as failed' : 'Mark last as OK'}</button><button class="btn sm danger" id="dDel">Delete last</button></div>` : ''}
+    ${last ? `<div class="row"><span class="kv">Last attempt ${last.ms ? fmtT(last.ms) : '–'}${last.ok ? '' : ' (failed)'}</span><button class="btn sm" id="dDnf">${last.ok ? 'Mark last as failed' : 'Mark last as OK'}</button><button class="btn sm danger" id="dDel">Delete last</button></div>` : ''}
     <div class="stats">${[['Attempts', m.attempts], ['Success', m.rate == null ? '–' : Math.round(m.rate * 100) + '%'], ['Best', m.best ? fmtT(m.best) : '–'], ['Avg of 5', m.avg ? fmtT(m.avg) : '–'], ['Target', fmtT(m.target)], ['Next review', card ? dueText(card.due) : 'not studying']].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v" style="font-size:17px">${v}</div></div>`).join('')}</div>
     ${sparkSVG(recs, m.target) ? `<div class="legend"><span><i style="background:#338ced"></i>Your times</span><span><i style="background:#19c37d"></i>Target</span></div>${sparkSVG(recs, m.target)}` : '<p class="note">Time a few attempts to see your progress line.</p>'}
     <div class="row" style="margin-top:10px"><button class="btn" id="dStudy">${card ? 'Remove from study' : 'Add to study'}</button><button class="btn" id="dRename">Rename…</button></div>`;
   $('#dThumb').innerHTML = thumbFor(info.pk, info.set, info.alg);
   $('#dBack').onclick = () => { L.view = 'dash'; renderDash(); };
-  $('#dHide').onclick = () => { L.hideMoves = !L.hideMoves; renderDrill(); };
+  $("#dHide").onclick = () => { L.hideMoves = !L.hideMoves; L.ovShow = undefined; renderDrill(); };
   $('#dSetup').onclick = () => showOnCube(info, nm);
   $('#dPlay').onclick = () => { showOnCube(info, nm); play(); };
   $('#dStudy').onclick = async () => { if (card) await unenroll(L.sid); else await enroll(L.sid); renderDrill(); };
@@ -1015,6 +1046,7 @@ function renderDrill() {
   const dn = $('#dDnf'); if (dn) dn.onclick = async () => { last.ok = !last.ok; await DB.put('practice', last); renderDrill(); };
   const dd = $('#dDel'); if (dd) dd.onclick = async () => { S.practice = S.practice.filter(r => r.id !== last.id); await DB.del('practice', last.id); indexPractice(); renderDrill(); };
   bindPad($('#ltPad'));
+  el.querySelectorAll('.ltFull').forEach(c => c.onchange = () => { S.settings.fullTimer = c.checked; saveSettings(); });
   LT.onStop = async ms => { await addPractice(L.sid, ms, true, 'drill'); const t = mastery(L.sid).target; toast(ms <= t ? `${fmtT(ms)} — under target` : `${fmtT(ms)} — target ${fmtT(t)}`); renderDrill(); };
 }
 function startReview(cards, cram) {
@@ -1024,7 +1056,7 @@ function startReview(cards, cram) {
   Object.assign(L, { view: 'review', queue: q, qi: 0, stage: 'time', lastMs: null, results: [], cram: !!cram, showName: false });
   setTab('learn', true); reviewSetup();
 }
-function reviewSetup() { const sid = L.queue[L.qi], info = algInfo(sid); if (info) showOnCube(info, 'Review case ' + (L.qi + 1)); P.hidden = true; renderTape(); L.stage = 'time'; L.lastMs = null; renderReview(); }
+function reviewSetup() { L.ovShow = false; const sid = L.queue[L.qi], info = algInfo(sid); if (info) showOnCube(info, 'Review case ' + (L.qi + 1)); P.hidden = true; renderTape(); L.stage = 'time'; L.lastMs = null; renderReview(); }
 function renderReview() {
   const el = $('#tab-learn');
   if (L.qi >= L.queue.length) {
@@ -1052,12 +1084,14 @@ function renderReview() {
       <div class="grades">${GRADES.map(g => `<button class="btn ${g.k === sug ? 'sug' : ''}" data-g="${g.k}"><b>${g.name}</b><small>${L.cram ? '' : ivlText(schedule(card, g.k).interval || 0)}</small></button>`).join('')}</div>
       <div class="row" style="margin-top:10px;justify-content:center"><button class="btn sm" id="rWatch">Watch solution</button></div>`
     : `
+      <label class="row kv" style="gap:6px;justify-content:flex-end"><input type="checkbox" class="ltFull" ${S.settings.fullTimer ? 'checked' : ''}> Full screen while timing</label>
       <div class="tpad" id="ltPad" tabindex="0" aria-label="Review timer"><div class="tdisp" id="ltDisp">0.00</div><div class="thint">Hold <b>space</b> or press and hold, release to start · target ${fmtT(m.target)}</div></div>
       <div class="row" style="justify-content:center"><button class="btn" id="rForgot">I don't know it</button><button class="btn" id="rReveal">Reveal without timing</button><button class="btn sm" id="rName">${L.showName ? 'Hide name' : 'Show name'}</button></div>`}`;
   $('#rThumb').innerHTML = thumbFor(info.pk, info.set, info.alg);
   $('#rQuit').onclick = () => { L.qi = L.queue.length; renderReview(); };
   if (!revealed) {
     bindPad($('#ltPad'));
+    el.querySelectorAll('.ltFull').forEach(c => c.onchange = () => { S.settings.fullTimer = c.checked; saveSettings(); });
     LT.onStop = ms => { L.lastMs = ms; L.stage = 'grade'; renderReview(); };
     $('#rForgot').onclick = () => { L.lastMs = null; L.forgot = true; L.stage = 'grade'; renderReview(); };
     $('#rReveal').onclick = () => { L.lastMs = null; L.forgot = false; L.stage = 'grade'; renderReview(); };
@@ -1103,6 +1137,8 @@ function renderData() {
     <label class="f" for="dPaste">…or paste JSON</label><textarea id="dPaste" placeholder='{"app":"CubeForge", …}'></textarea>
     <div class="row" style="margin-top:8px"><button class="btn" id="dImp">Import pasted JSON</button></div><div class="ferr" id="dErr"></div>
     <h3>Settings</h3>
+    <label class="f">Appearance</label>
+    <div class="segs" style="margin-bottom:6px">${[['dark', 'Dark'], ['light', 'Light'], ['system', 'Match device']].map(([k, n]) => `<button class="seg" data-theme="${k}" aria-pressed="${(S.settings.theme || 'dark') === k}">${n}</button>`).join('')}</div>
     <label class="f">Cube color scheme</label>
     <div class="segs"><button class="seg" data-sc="yellowTop" aria-pressed="${S.settings.scheme === 'yellowTop'}">Yellow top, green front (CFOP)</button><button class="seg" data-sc="whiteTop" aria-pressed="${S.settings.scheme === 'whiteTop'}">White top, green front (WCA)</button></div>
     <h3>Install</h3>
@@ -1120,10 +1156,22 @@ function renderData() {
   $('#dCopy').onclick = async () => { try { await navigator.clipboard.writeText(await exportJSON()); toast('Export copied to clipboard'); } catch (e) { $('#dPaste').value = await exportJSON(); toast('Clipboard blocked — JSON placed in the box below'); } };
   $('#dFile').onchange = async e => { const f = e.target.files[0]; if (f) doImport(await f.text()); };
   $('#dImp').onclick = () => doImport($('#dPaste').value);
+  el.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.theme; saveSettings(); applyTheme(); renderData(); });
   el.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { S.settings.scheme = b.dataset.sc; saveSettings(); V.mats = {}; thumbCache.clear(); buildMeshes(); renderPalette(); renderData(); });
   const ib = $('#dInst'); if (ib) ib.onclick = async () => { T.installEvt.prompt(); T.installEvt = null; renderData(); };
   $('#dWipe').onclick = () => confirmBox('Delete all data?', 'Custom algorithms, elements, solves, practice history, study cards, saved states, names and settings will be erased from this device. Export first if you want a backup.', 'Delete everything', async () => { for (const s of STORES) await DB.clear(s); await loadAll(true); renderTab(); toast('All data deleted'); });
 }
+
+/* ================= theme ================= */
+const themeMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+function applyTheme() {
+  let t = S.settings.theme || 'dark'; if (t === 'system') t = themeMQ && themeMQ.matches ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-cf-theme', t);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'light' ? '#f3f4f7' : '#0f1115';
+  try { localStorage.setItem('cf-theme', S.settings.theme || 'dark'); } catch (e) { }
+  if (S.tab === 'timer' || S.tab === 'learn') renderTab();
+}
+if (themeMQ && themeMQ.addEventListener) themeMQ.addEventListener('change', () => { if (S.settings.theme === 'system') applyTheme(); });
 
 /* ================= tabs & boot ================= */
 function renderTab() {
@@ -1134,7 +1182,7 @@ function renderTab() {
 function setTab(t, push) { if (!['algs', 'learn', 'cube', 'library', 'timer', 'data'].includes(t)) t = 'algs'; if (document.body.classList.contains('nopanel')) setPanel(false); S.tab = t; renderTab(); if (push) try { history.replaceState(null, '', '#' + t); } catch (e) { } }
 async function loadAll(fresh) {
   S.algs = await DB.all('algs'); S.elements = await DB.all('elements'); S.solves = await DB.all('solves'); S.states = await DB.all('states');
-  S.status = await kvGet('status', {}); S.settings = Object.assign({ scheme: 'yellowTop', speed: 4, inspection: false, mirrorColors: false, session: {}, tps: 3, recog: 0.8, sessionSize: 20, panelHidden: false }, await kvGet('settings', {}));
+  S.status = await kvGet('status', {}); S.settings = Object.assign({ scheme: 'yellowTop', speed: 4, inspection: false, mirrorColors: false, session: {}, tps: 3, recog: 0.8, sessionSize: 20, panelHidden: false, inspSecs: 15, fullTimer: true, theme: 'dark' }, await kvGet('settings', {}));
   S.names = await kvGet('names', {}); S.practice = await DB.all('practice'); indexPractice();
   S.srs = {}; (await DB.all('srs')).forEach(c => S.srs[c.id] = c);
   if (!(await kvGet('migratedStatus', false))) { for (const [sid, v] of Object.entries(S.status || {})) if (v > 0) await enroll(sid); await kvSet('migratedStatus', true); }
@@ -1149,6 +1197,7 @@ async function boot() {
   S.pkey = await kvGet('pkey', '3x3'); if (!PKEYS.includes(S.pkey)) S.pkey = '3x3';
   S.variant = await kvGet('variant2', 'twist'); if (!Core.TWISTY_VARIANTS[S.variant]) S.variant = 'twist';
   const hdr = () => document.documentElement.style.setProperty('--hdr', $('#hdr').offsetHeight + 'px'); hdr(); new ResizeObserver(hdr).observe($('#hdr'));
+  applyTheme();
   initViewer(); initPlayer(); renderPuzzleNav(); initTimerKeys();
   document.querySelector('.tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) { if (t.dataset.tab === 'learn' && S.tab !== 'learn') L.view = 'dash'; setTab(t.dataset.tab, true); } };
   $('#hDrawer').onclick = () => setDrawer(!drawerOpen());

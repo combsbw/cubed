@@ -15,7 +15,8 @@ Algorithm library, 3D visualizer and timer for **2×2, 3×3, 4×4, 5×5, 6×6, M
 - **Custom states**: type moves, scramble, paint individual stickers, save/load named states.
 - **Custom algorithms**: create, edit, delete; file them into any set.
 - **Elements**: select a run of moves on the tape and name it. The name is highlighted in every algorithm that contains those moves, usable as `{Name}` macros, and renames/deletes propagate to your algorithms.
-- **Timer**: hold space / press-and-hold, optional 15 s WCA inspection (+2/DNF), sessions, ao5/12/50/100 (current + best), mean, σ, trend and distribution charts, full history with penalties.
+- **Timer**: hold space / press-and-hold, optional inspection with your own length (the timer starts on its own when it runs out), +2 penalty, optional full-screen mode with the algorithm drawer still available, sessions, ao5/12/50/100 (current + best), mean, σ, trend and distribution charts, full history with penalties.
+- **Themes**: dark, light, or match the device.
 - **Backup**: export/import everything as JSON (merge or replace).
 
 ## Deploy to GitHub Pages
